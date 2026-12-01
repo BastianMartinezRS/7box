@@ -400,6 +400,7 @@ export default function App() {
             onEditarPelicula={handleEditarPelicula}
             onEliminarPelicula={handleEliminarPelicula}
             onSolicitarEdicion={handleSolicitarEdicion}
+            onAbrirDetalles={handleAbrirDetalles}
             onCalificar={handleCalificar}
             onCambiarEstado={handleCambiarEstado}
             onToggleFavorita={handleToggleFavorita}

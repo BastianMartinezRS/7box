@@ -173,3 +173,7 @@ export function importTmdbBatchRequest(paginas = 2) {
     method: 'POST',
   });
 }
+
+export function getPublicUserProfileRequest(username) {
+  return request(`/peliculas/usuarios/${encodeURIComponent(username)}/perfil-publico`);
+}

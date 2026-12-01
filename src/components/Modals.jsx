@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import * as bootstrap from 'bootstrap';
 import {
   createResenaRequest,
   deleteResenaRequest,
+  getPublicUserProfileRequest,
   getResenasRequest,
   updateResenaRequest,
 } from '../services/api';
@@ -237,7 +238,7 @@ function ChangePasswordModalBody({ onCambiarClave }) {
   );
 }
 
-function PeliculaResenasSection({ peliculaId, esAdmin, onNotify }) {
+function PeliculaResenasSection({ peliculaId, esAdmin, onNotify, onVerPerfilUsuario }) {
   const [resenas, setResenas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [comentario, setComentario] = useState('');
@@ -380,7 +381,15 @@ function PeliculaResenasSection({ peliculaId, esAdmin, onNotify }) {
             <div key={r.id} className="p-3 rounded bg-dark border border-secondary">
               <div className="d-flex justify-content-between align-items-center mb-1 gap-2 flex-wrap">
                 <div className="d-flex align-items-center gap-2">
-                  <span className="fw-bold text-info small">{r.username}</span>
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 fw-bold text-info small text-decoration-none d-inline-flex align-items-center gap-1"
+                    title={`Ver Top 4 favoritas de ${r.username}`}
+                    onClick={() => onVerPerfilUsuario?.(r.username)}
+                  >
+                    <i className="bi bi-person-circle"></i>
+                    <span>{r.username}</span>
+                  </button>
                   {r.esMia && <span className="badge bg-secondary extra-small">Tú</span>}
                   {r.puntuacion && (
                     <span className="badge bg-warning text-dark extra-small">★ {r.puntuacion}/5</span>
@@ -465,6 +474,7 @@ function PeliculaDetalleBody({
   onCalificar,
   onToggleFavorita,
   onNotify,
+  onVerPerfilUsuario,
 }) {
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
   const [mostrarTrailer, setMostrarTrailer] = useState(false);
@@ -724,7 +734,139 @@ function PeliculaDetalleBody({
       )}
 
       {/* RESEÑAS DE LA COMUNIDAD */}
-      <PeliculaResenasSection peliculaId={peliculaSeleccionada.id} esAdmin={esAdmin} onNotify={onNotify} />
+      <PeliculaResenasSection
+        peliculaId={peliculaSeleccionada.id}
+        esAdmin={esAdmin}
+        onNotify={onNotify}
+        onVerPerfilUsuario={onVerPerfilUsuario}
+      />
+    </div>
+  );
+}
+
+function PerfilPublicoOverlay({ username, onClose, onAbrirPelicula }) {
+  const [perfil, setPerfil] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let activo = true;
+    getPublicUserProfileRequest(username)
+      .then((data) => {
+        if (activo) {
+          setPerfil(data);
+          setCargando(false);
+        }
+      })
+      .catch((err) => {
+        if (activo) {
+          setError(err.message || 'No se pudo cargar el perfil del usuario.');
+          setCargando(false);
+        }
+      });
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      activo = false;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [username, onClose]);
+
+  const favoritas = Array.isArray(perfil?.favoritas) ? perfil.favoritas : [];
+
+  return (
+    <div
+      className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.72)', zIndex: 1090 }}
+      onClick={onClose}
+    >
+      <div
+        className="bg-modal text-white border border-secondary rounded-4 shadow-lg p-3 p-sm-4 w-100"
+        style={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom border-secondary">
+          <div className="d-flex align-items-center gap-2">
+            <i className="bi bi-person-circle fs-3 text-info"></i>
+            <div>
+              <h5 className="fw-bold mb-0">{username}</h5>
+              <small className="text-muted">Mini perfil de la comunidad 7box</small>
+            </div>
+          </div>
+          <button type="button" className="btn-close btn-close-white" aria-label="Cerrar perfil" onClick={onClose} />
+        </div>
+
+        {cargando ? (
+          <div className="text-center py-4 text-muted small">
+            <div className="spinner-border spinner-border-sm text-info me-2" role="status" />
+            Cargando perfil de {username}...
+          </div>
+        ) : error ? (
+          <div className="alert-7box-error py-2 px-3 small">{error}</div>
+        ) : (
+          <>
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <span className="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1">
+                <i className="bi bi-check-circle-fill me-1"></i>
+                {perfil?.totalVistas ?? 0} vistas
+              </span>
+              <span className="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50 px-2 py-1">
+                <i className="bi bi-bookmark-plus-fill me-1"></i>
+                {perfil?.totalPorVer ?? 0} por ver
+              </span>
+              <span className="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 px-2 py-1">
+                <i className="bi bi-star-fill me-1"></i>
+                {perfil?.promedioPersonal ? `Promedio ${perfil.promedioPersonal}/5` : 'Sin notas'}
+              </span>
+            </div>
+
+            <h6 className="fw-bold mb-3">
+              <i className="bi bi-heart-fill text-danger me-2"></i>
+              Top 4 Favoritas ({favoritas.length}/4)
+            </h6>
+
+            {favoritas.length === 0 ? (
+              <div className="p-3 rounded bg-dark border border-secondary text-center text-muted small">
+                {username} todavía no ha fijado películas en su Top 4.
+              </div>
+            ) : (
+              <div className="row row-cols-2 row-cols-sm-4 g-2 g-sm-3">
+                {favoritas.map((fav) => (
+                  <div key={fav.id} className="col">
+                    <div
+                      className="card bg-dark border border-secondary h-100 overflow-hidden cursor-pointer"
+                      onClick={() => onAbrirPelicula?.(fav.id)}
+                      title={`Ver detalles de ${fav.titulo}`}
+                    >
+                      <div className="position-relative">
+                        <img
+                          src={fav.imagen}
+                          alt={fav.titulo}
+                          className="w-100"
+                          style={{ height: '190px', objectFit: 'cover' }}
+                          onError={handlePosterError}
+                        />
+                        {fav.miPuntuacion && (
+                          <span className="badge bg-warning text-dark position-absolute top-0 start-0 m-1 extra-small fw-bold">
+                            ★ {fav.miPuntuacion}/5
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-2">
+                        <div className="small fw-bold text-white text-truncate">{fav.titulo}</div>
+                        <div className="extra-small text-muted">{fav.fecha || ''}</div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -737,12 +879,21 @@ export default function Modals({
   onEditarPelicula,
   onEliminarPelicula,
   onSolicitarEdicion,
+  onAbrirDetalles,
   onCalificar,
   onCambiarEstado,
   onToggleFavorita,
   onCambiarClave,
   onNotify,
 }) {
+  const [usuarioPerfilAbierto, setUsuarioPerfilAbierto] = useState(null);
+
+  const handleClosePerfil = useCallback(() => setUsuarioPerfilAbierto(null), []);
+
+  const handleAbrirFavorita = (peliculaId) => {
+    setUsuarioPerfilAbierto(null);
+    onAbrirDetalles?.(peliculaId);
+  };
   return (
     <>
       {/* MODAL CREAR / EDITAR PELÍCULA (RENDERIZADO SOLO SI ES ADMIN) */}
@@ -802,12 +953,22 @@ export default function Modals({
                   onCalificar={onCalificar}
                   onToggleFavorita={onToggleFavorita}
                   onNotify={onNotify}
+                  onVerPerfilUsuario={setUsuarioPerfilAbierto}
                 />
               )}
             </div>
           </div>
         </div>
       </div>
+
+      {usuarioPerfilAbierto && (
+        <PerfilPublicoOverlay
+          key={usuarioPerfilAbierto}
+          username={usuarioPerfilAbierto}
+          onClose={handleClosePerfil}
+          onAbrirPelicula={handleAbrirFavorita}
+        />
+      )}
     </>
   );
 }
