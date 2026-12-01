@@ -3,6 +3,9 @@ import {
   changeUserRoleRequest,
   deleteAdminUsuarioRequest,
   getAdminUsuariosRequest,
+  importTmdbBatchRequest,
+  importTmdbMovieRequest,
+  searchTmdbMoviesRequest,
 } from '../services/api';
 import { handlePosterError } from '../utils/movieHelpers';
 
@@ -13,6 +16,7 @@ export default function AdminPanel({
   onSolicitarEdicion,
   onEliminarPelicula,
   onAbrirDetalles,
+  onRecargarPeliculas,
   onNotify,
 }) {
   const [tab, setTab] = useState('peliculas');
@@ -20,6 +24,12 @@ export default function AdminPanel({
   const [confirmandoId, setConfirmandoId] = useState(null);
   const [eliminandoId, setEliminandoId] = useState(null);
   const [error, setError] = useState('');
+
+  const [tmdbQuery, setTmdbQuery] = useState('');
+  const [tmdbResultados, setTmdbResultados] = useState([]);
+  const [buscandoTmdb, setBuscandoTmdb] = useState(false);
+  const [importandoTmdbId, setImportandoTmdbId] = useState(null);
+  const [importandoLote, setImportandoLote] = useState(false);
 
   const [usuarios, setUsuarios] = useState([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(false);
@@ -87,6 +97,53 @@ export default function AdminPanel({
     }
   };
 
+  const handleBuscarTmdb = async (e) => {
+    e.preventDefault();
+    const q = tmdbQuery.trim();
+    if (!q) return;
+    setError('');
+    setBuscandoTmdb(true);
+    try {
+      const results = await searchTmdbMoviesRequest(q);
+      setTmdbResultados(Array.isArray(results) ? results : []);
+    } catch (err) {
+      setError(err.message || 'No se pudo buscar en TMDB.');
+    } finally {
+      setBuscandoTmdb(false);
+    }
+  };
+
+  const handleImportarTmdb = async (item) => {
+    setError('');
+    setImportandoTmdbId(item.tmdbId);
+    try {
+      const creada = await importTmdbMovieRequest(item.tmdbId);
+      setTmdbResultados((prev) =>
+        prev.map((r) => (r.tmdbId === item.tmdbId ? { ...r, yaEnCatalogo: true } : r))
+      );
+      await onRecargarPeliculas?.();
+      onNotify?.(`"${creada.titulo}" importada desde TMDB.`);
+    } catch (err) {
+      setError(err.message || 'No se pudo importar la película desde TMDB.');
+    } finally {
+      setImportandoTmdbId(null);
+    }
+  };
+
+  const handleImportarLoteTmdb = async () => {
+    setError('');
+    setImportandoLote(true);
+    try {
+      const res = await importTmdbBatchRequest(2);
+      await onRecargarPeliculas?.();
+      onNotify?.(`TMDB: ${res.importadas} películas importadas (total catálogo: ${res.totalCatalogo}).`);
+    } catch (err) {
+      setError(err.message || 'No se pudo importar el catálogo desde TMDB.');
+    } finally {
+      setImportandoLote(false);
+    }
+  };
+
   return (
     <div className="container-fluid py-4 px-2 px-sm-3 px-md-4 mb-5">
       <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4 border-bottom border-secondary pb-3">
@@ -134,13 +191,96 @@ export default function AdminPanel({
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
-            <button
-              type="button"
-              className="btn btn-sm btn-success fw-bold d-flex align-items-center justify-content-center gap-1"
-              onClick={onNuevaPelicula}
-            >
-              <i className="bi bi-plus-lg"></i> Nueva Película
-            </button>
+            <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-info fw-bold d-flex align-items-center justify-content-center gap-1"
+                disabled={importandoLote}
+                onClick={handleImportarLoteTmdb}
+              >
+                <i className="bi bi-cloud-download-fill"></i>
+                {importandoLote ? 'Importando TMDB...' : 'Importar populares TMDB'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-success fw-bold d-flex align-items-center justify-content-center gap-1"
+                onClick={onNuevaPelicula}
+              >
+                <i className="bi bi-plus-lg"></i> Nueva Película
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-3 border border-secondary bg-dark mb-3">
+            <form className="d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-center" onSubmit={handleBuscarTmdb}>
+              <span className="small fw-bold text-info text-nowrap">
+                <i className="bi bi-film me-1"></i>Buscar en TMDB:
+              </span>
+              <input
+                type="text"
+                className="form-control form-control-sm bg-black text-white border-secondary"
+                placeholder="Ej: Interstellar, Matrix, El Padrino..."
+                value={tmdbQuery}
+                onChange={(e) => setTmdbQuery(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn btn-sm btn-info text-dark fw-bold text-nowrap"
+                disabled={buscandoTmdb || !tmdbQuery.trim()}
+              >
+                {buscandoTmdb ? 'Buscando...' : 'Buscar en TMDB'}
+              </button>
+              {tmdbResultados.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary text-nowrap"
+                  onClick={() => setTmdbResultados([])}
+                >
+                  Ocultar
+                </button>
+              )}
+            </form>
+
+            {tmdbResultados.length > 0 && (
+              <div className="row g-2 mt-2">
+                {tmdbResultados.map((item) => (
+                  <div key={item.tmdbId} className="col-12 col-md-6 col-xl-4">
+                    <div className="d-flex gap-2 p-2 rounded border border-secondary bg-black align-items-center h-100">
+                      <img
+                        src={item.imagen}
+                        alt={item.titulo}
+                        className="rounded"
+                        style={{ width: '48px', height: '72px', objectFit: 'cover' }}
+                        onError={handlePosterError}
+                      />
+                      <div className="flex-grow-1 overflow-hidden">
+                        <div className="fw-bold small text-truncate" title={item.titulo}>
+                          {item.titulo}
+                        </div>
+                        <div className="extra-small text-muted">
+                          {item.fecha || 'Sin fecha'} · ★ {item.nota ?? 'N/A'}
+                        </div>
+                        <div className="extra-small text-secondary text-truncate">
+                          {item.sinopsis || 'Sin sinopsis'}
+                        </div>
+                      </div>
+                      {item.yaEnCatalogo ? (
+                        <span className="badge bg-success text-dark">En catálogo</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success text-nowrap"
+                          disabled={importandoTmdbId === item.tmdbId}
+                          onClick={() => handleImportarTmdb(item)}
+                        >
+                          {importandoTmdbId === item.tmdbId ? '...' : 'Agregar'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="table-responsive rounded-3 border border-secondary bg-dark">

@@ -20,23 +20,24 @@
   - Cambio de contraseña desde la barra de navegación y notificaciones *toast* de confirmación.
   - Diseño adaptado para móviles (grilla de 2 columnas en perfil, controles táctiles y tablas responsivas).
 
-### Backend (`Spring Boot 3.5 + JPA + Security + Swagger`)
-- **Base de Datos Relacional (H2 persistente / JPA):** Entidades `Usuario`, `Pelicula`, `InteraccionUsuario` y `Resena` con carga inicial automática (`DataInitializer`).
-- **API REST CRUD Documentada en Swagger:** Documentación interactiva con soporte `Bearer JWT` en `/swagger-ui.html`.
-- **Seguridad JWT y Roles:** Contraseñas encriptadas con BCrypt, autenticación stateless con tokens JWT (`JwtAuthFilter`), autorización por roles (`ROLE_ADMIN`, `ROLE_USER`) y configuración CORS.
-- **Panel Administrativo:** CRUD de películas del catálogo y gestión de usuarios/roles (`GET/PUT/DELETE /api/admin/usuarios`).
+### Backend (Repositorios de Microservicios independientes — `Spring Boot 3.5 + Spring Cloud Gateway + JPA + Security`)
+Cada servicio vive en su propio repositorio hermano dentro del mismo directorio padre (`../`):
+- **`7box-api-gateway` (`:8080`):** Puerta de entrada única con **Spring Cloud Gateway** que enruta `/api/auth/**`, `/api/admin/usuarios/**`, `/api/peliculas/**` y `/api/resenas/**`.
+- **`7box-usuarios-service` (`:8081`):** Autenticación JWT, registro, cambio de clave y gestión de usuarios/roles (`sevenbox_usuarios`).
+- **`7box-peliculas-service` (`:8082`):** Catálogo de películas, listas personales (*Vistas*, *Por ver*, *Abandonadas*, *No me gustaron*), calificaciones y Top 4 favoritas (`sevenbox_peliculas`).
+- **`7box-resenas-service` (`:8083`):** Reseñas de la comunidad con validación remota de películas vía `RestClient` (`sevenbox_resenas`).
 
 ---
 
 ## 🛠️ Tecnologías
 
 ### Backend
-- **Java 21** & **Spring Boot 3.5.7** (`spring-boot-starter-web`, `data-jpa`, `security`, `validation`)
-- **H2 Database** (persistente en `./backend/data/sevenboxdb`)
-- **JJWT (`0.12.6`)** para generación y verificación de tokens JWT
-- **Springdoc OpenAPI (`2.8.8`)** para Swagger UI
-- **JUnit 5 / MockMvc / Spring Security Test** para pruebas de integración
-- **Docker & Docker Compose** (`backend/Dockerfile` y `compose.yaml`)
+- **Java 21**, **Spring Boot 3.5.7** & **Spring Cloud 2025.0.0** (`Gateway`, `Web`, `Data JPA`, `Security`, `Validation`, `Actuator`)
+- **MySQL 8.4** (bases independientes por microservicio en Docker/EC2) & **H2 Database** (desarrollo local y pruebas)
+- **JJWT (`0.12.6`)** para generación y verificación stateless de tokens JWT
+- **Springdoc OpenAPI (`2.8.8`)** para Swagger UI en cada microservicio
+- **JUnit 5 / MockMvc / Spring Security Test** para pruebas por servicio
+- **Docker & Docker Compose** (un `Dockerfile` por microservicio y `compose.yaml`)
 
 ### Frontend
 - **React 19** + **Vite 8** + **React Router DOM 7**
@@ -78,43 +79,56 @@
 
 ## 🚀 Instalación y Ejecución Local
 
-### 1. Clonar el repositorio
+### 1. Clonar los repositorios en una misma carpeta
 ```bash
 git clone https://github.com/BastianMartinezRS/7box.git
+git clone https://github.com/BastianMartinezRS/7box-api-gateway.git
+git clone https://github.com/BastianMartinezRS/7box-usuarios-service.git
+git clone https://github.com/BastianMartinezRS/7box-peliculas-service.git
+git clone https://github.com/BastianMartinezRS/7box-resenas-service.git
+```
+
+### 2. Iniciar los Microservicios en local (sin Docker, con H2)
+Cada servicio se ejecuta de forma independiente desde su carpeta:
+```bash
+cd 7box-usuarios-service && mvn spring-boot:run    # Puerto 8081 (Swagger: /swagger-ui.html)
+cd 7box-peliculas-service && mvn spring-boot:run   # Puerto 8082 (Swagger: /swagger-ui.html)
+cd 7box-resenas-service && mvn spring-boot:run     # Puerto 8083 (Swagger: /swagger-ui.html)
+cd 7box-api-gateway && mvn spring-boot:run         # Puerto 8080 (Punto de entrada para el frontend)
+```
+- API unificada en `http://localhost:8080/api`
+
+### 3. Iniciar el Frontend
+```bash
 cd 7box
-```
-
-### 2. Iniciar el Backend (Terminal 1)
-```bash
-cd backend
-mvn spring-boot:run
-```
-- API disponible en `http://localhost:8080/api`
-- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
-
-### 3. Iniciar el Frontend (Terminal 2)
-```bash
 npm install
 npm run dev
 ```
 - Aplicación disponible en `http://localhost:5173`
 - Para apuntar a otro servidor (por ejemplo AWS EC2), copia `.env.development.local.example` a `.env.development.local` y configura `VITE_API_BASE_URL`.
 
-### 4. Despliegue opcional con Docker Compose (solo backend)
+### 4. Despliegue con Docker Compose (Gateway + 3 Microservicios + MySQL, ideal para AWS EC2)
+Con los 5 repositorios clonados al mismo nivel:
 ```bash
+cd 7box
+cp .env.example .env   # opcional: personaliza claves, JWT_SECRET e INTERNAL_SECRET
 docker compose up --build -d
 ```
+- Levanta **MySQL 8.4** con 3 bases de datos lógicas (`sevenbox_usuarios`, `sevenbox_peliculas`, `sevenbox_resenas`), los 3 microservicios (`../7box-*-service`) y **`api-gateway`** (`../7box-api-gateway`) en el puerto `8080`.
+- En instancias `t3.micro` (1 GiB RAM), se recomienda crear un archivo *swap* de 2 GB antes de construir con Docker.
 
 ---
 
 ## 🧪 Pruebas y Calidad de Código
 
-### Backend (7 pruebas de integración)
+### Backend (pruebas independientes por microservicio)
 ```bash
-cd backend
-mvn test
+cd 7box-usuarios-service && mvn test
+cd 7box-peliculas-service && mvn test
+cd 7box-resenas-service && mvn test
+cd 7box-api-gateway && mvn test
 ```
-Valida OpenAPI/Swagger, protección JWT (`401`), registro/validaciones, CRUD con roles (`403` para usuarios sin permiso), estado `por_ver`, promedio de comunidad, CRUD de reseñas, gestión de usuarios admin, Top 4 favoritas y cambio de contraseña.
+Ejecuta las pruebas de contexto y de integración (`MockMvc`) en cada repositorio por separado.
 
 ### Frontend (20 pruebas unitarias en Jasmine + Karma)
 ```bash

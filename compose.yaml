@@ -1,14 +1,113 @@
 services:
-  backend:
-    build: ./backend
+  db:
+    image: mysql:8.4
+    container_name: sevenbox-mysql
+    command:
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=60
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "${DB_PORT:-3306}:3306"
     environment:
-      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-*}
-      - JWT_SECRET=${JWT_SECRET:-7box-super-secret-key-para-desarrollo-fullstack-2026-debe-ser-larga}
+      MYSQL_DATABASE: sevenbox_usuarios
+      MYSQL_USER: ${MYSQL_USER:-sevenbox}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-sevenbox123}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root1234}
     volumes:
-      - sevenbox_data:/app/data
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+
+  usuarios-service:
+    build: ../7box-usuarios-service
+    container_name: sevenbox-usuarios
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${USUARIOS_PORT:-8081}:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-mysql}
+      PORT: 8081
+      DB_URL: jdbc:mysql://db:3306/sevenbox_usuarios?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DB_DRIVER: com.mysql.cj.jdbc.Driver
+      DB_USERNAME: ${MYSQL_USER:-sevenbox}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-sevenbox123}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      JWT_SECRET: ${JWT_SECRET:-7box-super-secret-key-para-desarrollo-fullstack-2026-debe-ser-larga}
+      PELICULAS_SERVICE_URL: http://peliculas-service:8082
+      RESENAS_SERVICE_URL: http://resenas-service:8083
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-7box-internal-secret}
+      JAVA_TOOL_OPTIONS: ${SERVICE_JAVA_OPTS:--Xmx224m}
+    restart: unless-stopped
+
+  peliculas-service:
+    build: ../7box-peliculas-service
+    container_name: sevenbox-peliculas
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PELICULAS_PORT:-8082}:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-mysql}
+      PORT: 8082
+      DB_URL: jdbc:mysql://db:3306/sevenbox_peliculas?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DB_DRIVER: com.mysql.cj.jdbc.Driver
+      DB_USERNAME: ${MYSQL_USER:-sevenbox}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-sevenbox123}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      JWT_SECRET: ${JWT_SECRET:-7box-super-secret-key-para-desarrollo-fullstack-2026-debe-ser-larga}
+      RESENAS_SERVICE_URL: http://resenas-service:8083
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-7box-internal-secret}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      JAVA_TOOL_OPTIONS: ${SERVICE_JAVA_OPTS:--Xmx224m}
+    restart: unless-stopped
+
+  resenas-service:
+    build: ../7box-resenas-service
+    container_name: sevenbox-resenas
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${RESENAS_PORT:-8083}:8083"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-mysql}
+      PORT: 8083
+      DB_URL: jdbc:mysql://db:3306/sevenbox_resenas?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      DB_DRIVER: com.mysql.cj.jdbc.Driver
+      DB_USERNAME: ${MYSQL_USER:-sevenbox}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-sevenbox123}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      JWT_SECRET: ${JWT_SECRET:-7box-super-secret-key-para-desarrollo-fullstack-2026-debe-ser-larga}
+      PELICULAS_SERVICE_URL: http://peliculas-service:8082
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-7box-internal-secret}
+      JAVA_TOOL_OPTIONS: ${SERVICE_JAVA_OPTS:--Xmx224m}
+    restart: unless-stopped
+
+  api-gateway:
+    build: ../7box-api-gateway
+    container_name: sevenbox-gateway
+    depends_on:
+      - usuarios-service
+      - peliculas-service
+      - resenas-service
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      USUARIOS_SERVICE_URL: http://usuarios-service:8081
+      PELICULAS_SERVICE_URL: http://peliculas-service:8082
+      RESENAS_SERVICE_URL: http://resenas-service:8083
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      JAVA_TOOL_OPTIONS: ${GATEWAY_JAVA_OPTS:--Xmx192m}
     restart: unless-stopped
 
 volumes:
-  sevenbox_data:
+  mysql_data:

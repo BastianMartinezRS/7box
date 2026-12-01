@@ -157,3 +157,19 @@ export function deleteAdminUsuarioRequest(id) {
     method: 'DELETE',
   });
 }
+
+export function searchTmdbMoviesRequest(query) {
+  return request(`/peliculas/tmdb/buscar?query=${encodeURIComponent(query)}`);
+}
+
+export function importTmdbMovieRequest(tmdbId) {
+  return request(`/peliculas/tmdb/${tmdbId}`, {
+    method: 'POST',
+  });
+}
+
+export function importTmdbBatchRequest(paginas = 2) {
+  return request(`/peliculas/tmdb/importar?paginas=${paginas}`, {
+    method: 'POST',
+  });
+}

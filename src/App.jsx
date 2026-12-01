@@ -375,15 +375,16 @@ export default function App() {
             path="/admin"
             element={(
               <ProtectedRoute usuarioActual={usuarioActual} requireAdmin>
-                <AdminPanel
-                  usuarioActual={usuarioActual}
-                  peliculas={peliculas}
-                  onNuevaPelicula={handleAbrirNuevaPelicula}
-                  onSolicitarEdicion={handleSolicitarEdicion}
-                  onEliminarPelicula={handleEliminarPelicula}
-                  onAbrirDetalles={handleAbrirDetalles}
-                  onNotify={mostrarToast}
-                />
+                  <AdminPanel
+                    usuarioActual={usuarioActual}
+                    peliculas={peliculas}
+                    onNuevaPelicula={handleAbrirNuevaPelicula}
+                    onSolicitarEdicion={handleSolicitarEdicion}
+                    onEliminarPelicula={handleEliminarPelicula}
+                    onAbrirDetalles={handleAbrirDetalles}
+                    onRecargarPeliculas={cargarPeliculas}
+                    onNotify={mostrarToast}
+                  />
               </ProtectedRoute>
             )}
           />
