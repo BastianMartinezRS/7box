@@ -117,8 +117,20 @@ services:
     container_name: sevenbox-frontend
     depends_on:
       - api-gateway
+      - adminer
     ports:
       - "${FRONTEND_PORT:-80}:80"
+    restart: unless-stopped
+
+  adminer:
+    image: adminer:latest
+    container_name: sevenbox-adminer
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_DESIGN: dracula
     restart: unless-stopped
 
 volumes:

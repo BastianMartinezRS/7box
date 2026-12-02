@@ -114,8 +114,8 @@ cd 7box
 cp .env.example .env   # opcional: personaliza claves, JWT_SECRET, INTERNAL_SECRET y TMDB_API_KEY
 docker compose up --build -d
 ```
-- Levanta **MySQL 8.4** (`sevenbox_usuarios`, `sevenbox_peliculas`, `sevenbox_resenas`), los 3 microservicios (`../7box-*-service`), **`api-gateway`** (`:8080`) y **`frontend` con Nginx** (`:80`, haciendo proxy inverso de `/api` hacia `api-gateway`).
-- En EC2, abre el puerto **HTTP (`80`)** en el Grupo de seguridad para acceder directo desde `http://TU_IP_PUBLICA_EC2`.
+- Levanta **MySQL 8.4** (`sevenbox_usuarios`, `sevenbox_peliculas`, `sevenbox_resenas`), los 3 microservicios (`../7box-*-service`), **`api-gateway`** (`:8080`), **`adminer`** (visor web de BD en `/db/`) y **`frontend` con Nginx** (`:80`, haciendo proxy inverso de `/api` hacia `api-gateway` y `/db/` hacia `adminer`).
+- En EC2, abre el puerto **HTTP (`80`)** en el Grupo de seguridad para acceder directo desde `http://TU_IP_PUBLICA_EC2` (y a MySQL visualmente desde `http://TU_IP_PUBLICA_EC2/db/`).
 - En instancias `t3.micro` (1 GiB RAM), se recomienda crear un archivo *swap* de 2 GB antes de construir con Docker.
 
 ---
