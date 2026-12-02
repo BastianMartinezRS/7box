@@ -109,5 +109,17 @@ services:
       JAVA_TOOL_OPTIONS: ${GATEWAY_JAVA_OPTS:--Xmx192m}
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: sevenbox-frontend
+    depends_on:
+      - api-gateway
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    restart: unless-stopped
+
 volumes:
   mysql_data:

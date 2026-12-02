@@ -107,14 +107,15 @@ npm run dev
 - Aplicación disponible en `http://localhost:5173`
 - Para apuntar a otro servidor (por ejemplo AWS EC2), copia `.env.development.local.example` a `.env.development.local` y configura `VITE_API_BASE_URL`.
 
-### 4. Despliegue con Docker Compose (Gateway + 3 Microservicios + MySQL, ideal para AWS EC2)
+### 4. Despliegue completo con Docker Compose (Frontend Nginx + Gateway + 3 Microservicios + MySQL)
 Con los 5 repositorios clonados al mismo nivel:
 ```bash
 cd 7box
-cp .env.example .env   # opcional: personaliza claves, JWT_SECRET e INTERNAL_SECRET
+cp .env.example .env   # opcional: personaliza claves, JWT_SECRET, INTERNAL_SECRET y TMDB_API_KEY
 docker compose up --build -d
 ```
-- Levanta **MySQL 8.4** con 3 bases de datos lógicas (`sevenbox_usuarios`, `sevenbox_peliculas`, `sevenbox_resenas`), los 3 microservicios (`../7box-*-service`) y **`api-gateway`** (`../7box-api-gateway`) en el puerto `8080`.
+- Levanta **MySQL 8.4** (`sevenbox_usuarios`, `sevenbox_peliculas`, `sevenbox_resenas`), los 3 microservicios (`../7box-*-service`), **`api-gateway`** (`:8080`) y **`frontend` con Nginx** (`:80`, haciendo proxy inverso de `/api` hacia `api-gateway`).
+- En EC2, abre el puerto **HTTP (`80`)** en el Grupo de seguridad para acceder directo desde `http://TU_IP_PUBLICA_EC2`.
 - En instancias `t3.micro` (1 GiB RAM), se recomienda crear un archivo *swap* de 2 GB antes de construir con Docker.
 
 ---
